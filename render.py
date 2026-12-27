@@ -31,16 +31,26 @@ def read(url):
         if len(data)>1000000:raise ValueError()
         return data.decode('utf-8')
 if __name__=='__main__':
+    import hashlib, time
     base=Path('board.txt').read_text(encoding='utf-8')
     cutoff=int(Path('audit.txt').read_text().strip())
-    try:live=merge(base,cutoff,json.loads(read(URL)))
+    site='https://scope404.github.io/stillwood-supporters/'
+    # A failed relay read must not erase the provisional rows on the wall.
+    # A new seller audit takes precedence even while Oracle catches up.
+    try:
+        raw=read(URL)
+        live=merge(base,cutoff,json.loads(raw))
+        receipt=hashlib.sha256(raw.encode('utf8')).hexdigest()
     except Exception:
-        print('No matching report batch. Published totals remain authoritative.')
+        if read(site+'board.txt?audit='+str(time.time_ns()))==base:
+            raise RuntimeError('No matching report batch. Keeping the last display.') from None
         live=base
+        receipt='awaiting-'+str(cutoff)
     folder=Path('public')
     folder.mkdir(exist_ok=True)
     (folder/'board.txt').write_text(base,encoding='utf-8')
     (folder/'live.txt').write_text(live,encoding='utf-8')
-    try:unchanged=read('https://scope404.github.io/stillwood-supporters/live.txt')==live
+    (folder/'receipt.txt').write_text(receipt,encoding='ascii')
+    try:unchanged=read(site+'receipt.txt?check='+str(time.time_ns()))==receipt
     except Exception:unchanged=False
     print('skip=1' if unchanged else 'skip=0')

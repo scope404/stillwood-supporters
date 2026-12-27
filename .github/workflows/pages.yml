@@ -2,6 +2,7 @@ name: Stillwood standings
 on:
   push:
     branches: [main]
+  delete:
   schedule:
     - cron: '4,14,24,34,44,54 * * * *'
   workflow_dispatch:
@@ -12,6 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   render:
+    if: github.event_name != 'delete' || (github.event.ref_type == 'tag' && github.event.ref == 'stillwood-refresh')
     runs-on: ubuntu-latest
     timeout-minutes: 4
     outputs:
@@ -26,12 +28,12 @@ jobs:
           python3 -I render.py | tee result.txt
           grep '^skip=' result.txt >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v4
-        if: steps.build.outputs.skip != '1' || github.event_name != 'schedule'
+        if: steps.build.outputs.skip != '1' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         with:
           path: public
   deploy:
     needs: render
-    if: needs.render.outputs.skip != '1' || github.event_name != 'schedule'
+    if: needs.render.outputs.skip != '1' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
